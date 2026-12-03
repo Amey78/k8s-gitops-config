@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: order-service-staging
+  namespace: argocd
+spec:
+  project: capstone5
+
+  source:
+    repoURL: https://github.com/Amey78/k8s-gitops-platform.git
+    targetRevision: main
+    path: helm/order-service
+    helm:
+      valueFiles:
+        - values-dev.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: staging
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+
