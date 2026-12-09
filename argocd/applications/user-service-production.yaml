@@ -18,7 +18,7 @@ spec:
   ignoreDifferences:
     - group: apps
       kind: Deployment
-      name: user-service
+      name: user-service-production
       jqPathExpressions:
         - .spec.replicas
   syncPolicy:

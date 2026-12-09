@@ -1,0 +1,102 @@
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    additionalScrapeConfigs:
+      - job_name: user-services
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - user-service-staging.staging.svc.cluster.local:3001
+              - user-service-production.production.svc.cluster.local:3001
+      - job_name: product-services
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - product-service-staging.staging.svc.cluster.local:3002
+              - product-service-production.production.svc.cluster.local:3002
+      - job_name: order-services
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - order-service-staging.staging.svc.cluster.local:3003
+              - order-service-production.production.svc.cluster.local:3003
+    additionalPrometheusRulesMap:
+      capstone5:
+        groups:
+          - name: kubernetes-alerts
+            rules:
+              - alert: PodRestartHigh
+                expr: increase(kube_pod_container_status_restarts_total[5m]) > 3
+                for: 1m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: Kubernetes pod restarting frequently
+                  description: "A Kubernetes pod restarted more than 3 times in 5 minutes."
+
+alertmanager:
+  alertmanagerSpec:
+    secrets:
+      - alertmanager-slack
+    resources:
+      requests:
+        cpu: 20m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: slack-notifications
+      group_by:
+        - alertname
+      group_wait: 30s
+      repeat_interval: 4h
+    receivers:
+      - name: slack-notifications
+        slack_configs:
+          - channel: "#capstone-alerts"
+            api_url_file: /etc/alertmanager/secrets/alertmanager-slack/api_url
+            send_resolved: true
+
+grafana:
+  enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 16Mi
+    limits:
+      cpu: 100m
+      memory: 32Mi

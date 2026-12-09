@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: per-service-health-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  per-service-health.json: |
+    {
+      "title": "Per-Service Health",
+      "schemaVersion": 39,
+      "templating":{"list":[{"name":"service","type":"query","query":"label_values(http_requests_total, job)"}]},
+      "panels": [
+        {"title":"CPU Usage","type":"timeseries","targets":[{"expr":"sum(rate(container_cpu_usage_seconds_total{namespace=~\"staging|production\"}[5m])) by (pod)"}],"gridPos":{"h":8,"w":12,"x":0,"y":0}},
+        {"title":"Memory Usage","type":"timeseries","targets":[{"expr":"sum(container_memory_working_set_bytes{namespace=~\"staging|production\"}) by (pod)"}],"gridPos":{"h":8,"w":12,"x":12,"y":0}},
+        {"title":"Request Rate","type":"timeseries","targets":[{"expr":"sum(rate(http_requests_total{job=~\"$service\"}[5m]))"}],"gridPos":{"h":8,"w":12,"x":0,"y":8}},
+        {"title":"Error Rate","type":"timeseries","targets":[{"expr":"sum(rate(http_errors_total{job=~\"$service\"}[5m]))"}],"gridPos":{"h":8,"w":12,"x":12,"y":8}},
+        {"title":"Pod Restart Count","type":"timeseries","targets":[{"expr":"sum(increase(kube_pod_container_status_restarts_total{namespace=~\"staging|production\"}[5m])) by (pod)"}],"gridPos":{"h":8,"w":24,"x":0,"y":16}}
+      ]
+    }

@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-overview-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  cluster-overview.json: |
+    {
+      "title": "Cluster Overview",
+      "schemaVersion": 39,
+      "panels": [
+        {"title":"Cluster CPU Usage","type":"timeseries","targets":[{"expr":"sum(rate(container_cpu_usage_seconds_total[5m]))"}],"gridPos":{"h":8,"w":12,"x":0,"y":0}},
+        {"title":"Cluster Memory Usage","type":"timeseries","targets":[{"expr":"sum(container_memory_working_set_bytes)"}],"gridPos":{"h":8,"w":12,"x":12,"y":0}},
+        {"title":"Request Rate","type":"timeseries","targets":[{"expr":"sum(rate(http_requests_total[5m])) by (job)"}],"gridPos":{"h":8,"w":12,"x":0,"y":8}},
+        {"title":"Error Rate","type":"timeseries","targets":[{"expr":"sum(rate(http_errors_total[5m])) by (job)"}],"gridPos":{"h":8,"w":12,"x":12,"y":8}},
+        {"title":"Pod Restart Count","type":"timeseries","targets":[{"expr":"sum(increase(kube_pod_container_status_restarts_total[5m])) by (pod)"}],"gridPos":{"h":8,"w":24,"x":0,"y":16}}
+      ]
+    }
