@@ -8,15 +8,38 @@ metadata:
 spec:
   description: Capstone 5 microservices project
   sourceRepos:
-    - '*'
+    - https://github.com/Amey78/k8s-gitops-config.git
+    - https://github.com/Amey78/k8s-gitops-platform.git
   destinations:
+    - namespace: argocd
+      server: https://kubernetes.default.svc
     - namespace: staging
       server: https://kubernetes.default.svc
     - namespace: production
       server: https://kubernetes.default.svc
   clusterResourceWhitelist:
-    - group: '*'
-      kind: '*'
+    - group: ""
+      kind: Namespace
   namespaceResourceWhitelist:
-    - group: '*'
-      kind: '*'
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: apps
+      kind: Deployment
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: argoproj.io
+      kind: Application
+    - group: argoproj.io
+      kind: AppProject
+    - group: networking.k8s.io
+      kind: Ingress
+    - group: rbac.authorization.k8s.io
+      kind: Role
+    - group: rbac.authorization.k8s.io
+      kind: RoleBinding
