@@ -9,6 +9,15 @@ prometheus:
         cpu: 500m
         memory: 512Mi
     additionalScrapeConfigs:
+      - job_name: node-exporter-workers
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels:
+              - __address__
+            regex: (.+):10250
+            replacement: ${1}:9100
+            target_label: __address__
       - job_name: user-services
         metrics_path: /metrics
         static_configs:
@@ -70,6 +79,10 @@ alertmanager:
 
 grafana:
   enabled: true
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   resources:
     requests:
       cpu: 50m
@@ -93,10 +106,4 @@ kube-state-metrics:
       memory: 64Mi
 
 prometheus-node-exporter:
-  resources:
-    requests:
-      cpu: 20m
-      memory: 16Mi
-    limits:
-      cpu: 100m
-      memory: 32Mi
+  enabled: false
