@@ -16,7 +16,16 @@ flowchart LR
 
 1. Application code and Helm templates are reviewed and committed to the platform repository.
 2. The GitOps repository selects the chart repository/revision/path and environment-specific values.
-3. An operator applies the Root Application once to the intended ArgoCD cluster. Root watches this repository's `argocd/` directory and creates the AppProject and six Applications.
+3. Confirm the intended cluster context and ensure ArgoCD and the `argocd` namespace exist.
+4. Bootstrap the AppProject first, then the Root Application, on the intended ArgoCD cluster:
+
+   ```powershell
+   kubectl config current-context
+   kubectl apply -n argocd -f .\argocd\projects\capstone5-project.yaml
+   kubectl apply -f .\argocd\root-application.yaml
+   ```
+
+   The AppProject must exist before the Root Application can use `spec.project: capstone5`. Root watches this repository's `argocd/` directory and then manages the AppProject and six Applications declaratively.
 4. ArgoCD compares desired Git manifests with the destination cluster and applies approved Git changes automatically.
 5. Pruning removes objects deleted from the source; self-healing reconciles supported live drift back to Git.
 

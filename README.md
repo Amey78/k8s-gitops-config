@@ -15,7 +15,15 @@ Child Applications use Helm charts from [`k8s-gitops-platform`](https://github.c
 
 ## App-of-Apps bootstrap
 
-Storing Application YAML in Git does not make ArgoCD watch it. The operator must apply `argocd/root-application.yaml` once to an ArgoCD instance. That Root Application watches this repository's `argocd/` directory, then manages the AppProject and six child Applications. After bootstrap, change application configuration through Git rather than manually editing production workloads.
+Storing Application YAML in Git does not make ArgoCD watch it. Confirm the target context and ensure ArgoCD is installed first. Then apply the AppProject before the Root Application, because the root refers to project `capstone5`:
+
+```powershell
+kubectl config current-context
+kubectl apply -n argocd -f .\argocd\projects\capstone5-project.yaml
+kubectl apply -f .\argocd\root-application.yaml
+```
+
+The Root Application watches this repository's `argocd/` directory, then manages the AppProject and six child Applications. After bootstrap, change application configuration through Git rather than manually editing production workloads.
 
 Check the current destination cluster before applying or syncing. `https://kubernetes.default.svc` means the Kubernetes cluster where that ArgoCD instance is installed; never apply this bootstrap to an AWS-connected ArgoCD instance without the account owner's explicit deployment approval.
 
@@ -26,7 +34,7 @@ The monitoring directory is prepared configuration, not proof that Prometheus/Gr
 ## Security status
 
 - The current `main` AppProject still contains broad wildcard source/resource permissions from the initial configuration.
-- A least-privilege AppProject update is prepared on the `security-hardening` branch. It allowlists the two project repositories, required namespaces and kinds, with Namespace as the only cluster-scoped resource.
+- A least-privilege AppProject update is prepared on the [security-hardening branch](https://github.com/Amey78/k8s-gitops-config/tree/security-hardening). It allowlists the two project repositories, required namespaces and kinds, with Namespace as the only cluster-scoped resource.
 - Review that branch and obtain approval before merging if any ArgoCD instance may watch `main`.
 - Slack webhook and Grafana admin credentials must be created as Kubernetes Secrets out-of-band.
 - Dashboard and monitoring configuration files contain no credentials.
