@@ -20,12 +20,24 @@ cd k8s-gitops-config
 
 The Applications use the Helm charts in [k8s-gitops-platform](https://github.com/Amey78/k8s-gitops-platform). Staging uses values-dev.yaml; production uses values-prod.yaml. Automated sync, pruning and self-healing are enabled.
 
-## Bootstrap ArgoCD
+## Install ArgoCD on the intended cluster
 
-First install ArgoCD in the intended cluster. Then, from this repository root, verify the context and apply the AppProject followed by the Root Application:
+The following local Kind setup uses ArgoCD v3.1.1. Confirm your context before installing:
 
 ```powershell
 kubectl config current-context
+kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.1.1/manifests/install.yaml
+kubectl wait --for=condition=Available deployment/argocd-server -n argocd --timeout=300s
+```
+
+Do not install or bootstrap this against an AWS-connected cluster unless the AWS account owner has approved it.
+
+## Bootstrap the GitOps applications
+
+From this repository root, apply the AppProject before the Root Application:
+
+```powershell
 kubectl apply -n argocd -f .\argocd\projects\capstone5-project.yaml
 kubectl apply -f .\argocd\root-application.yaml
 ```
@@ -34,7 +46,7 @@ The Root Application watches argocd/, then manages the project and six child App
 
 The AppProject permits only this GitOps repository and the platform repository, and only the argocd, staging, and production namespaces on the in-cluster API. Its resource allowlist is limited to the resources used by the project.
 
-Important: https://kubernetes.default.svc is the cluster where the ArgoCD instance is installed. A Git push can automatically deploy to that cluster. Confirm the target context and obtain the AWS account owner's approval before using an AWS-connected ArgoCD instance.
+Important: https://kubernetes.default.svc is the cluster where the ArgoCD instance is installed. A Git push can automatically deploy to that cluster. Confirm the target context before bootstrapping or merging deployment-affecting changes.
 
 ## Monitoring
 
