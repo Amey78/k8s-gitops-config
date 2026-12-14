@@ -20,22 +20,29 @@ cd k8s-gitops-config
 
 The Applications use the Helm charts in [k8s-gitops-platform](https://github.com/Amey78/k8s-gitops-platform). Staging uses values-dev.yaml; production uses values-prod.yaml. Automated sync, pruning and self-healing are enabled.
 
-## Install ArgoCD on the intended cluster
+## Install ArgoCD on the local Kind cluster
 
-The following local Kind setup uses ArgoCD v3.1.1. Confirm your context before installing:
+First follow the platform repository's deployment guide to create the capstone5 Kind cluster. Then, from this repository root, set and confirm the local context:
 
 ```powershell
+kubectl config use-context kind-capstone5
 kubectl config current-context
+```
+
+Install the pinned ArgoCD v3.1.1 manifest:
+
+```powershell
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.1.1/manifests/install.yaml
 kubectl wait --for=condition=Available deployment/argocd-server -n argocd --timeout=300s
+kubectl get pods -n argocd
 ```
 
 Do not install or bootstrap this against an AWS-connected cluster unless the AWS account owner has approved it.
 
 ## Bootstrap the GitOps applications
 
-From this repository root, apply the AppProject before the Root Application:
+Apply the AppProject before the Root Application:
 
 ```powershell
 kubectl apply -n argocd -f .\argocd\projects\capstone5-project.yaml
