@@ -1,21 +1,21 @@
-# Capstone 5 - GitOps and Observability Configuration
+# Capstone 5 - GitOps and Monitoring
 
-This repository contains the declarative ArgoCD project and Applications for six service/environment releases, plus prepared Prometheus, AlertManager and Grafana configuration.
+This repository contains the ArgoCD project and six Applications for the three microservices, plus Prometheus, AlertManager and Grafana configuration.
 
-## Repository map
+## Repository contents
 
-- `argocd/projects/capstone5-project.yaml` - source, destination and resource allowlists.
-- `argocd/applications/` - three services deployed to `staging` and `production`.
-- `argocd/root-application.yaml` - App-of-Apps bootstrap; ArgoCD must apply this once.
-- `monitoring/kube-prometheus-values.yaml` - resource-conscious kube-prometheus-stack values, scrape targets, restart alert and Slack routing.
-- `monitoring/*dashboard.yaml` - Grafana dashboard ConfigMaps.
-- `docs/gitops-workflow.md`, `docs/monitoring-guide.md`, and `docs/security-notes.md` - operator guides.
+- `argocd/projects/capstone5-project.yaml` - restricted AppProject.
+- `argocd/applications/` - staging and production Applications for all three services.
+- `argocd/root-application.yaml` - App-of-Apps bootstrap.
+- `monitoring/` - Prometheus scrape/rule values and two Grafana dashboards.
+- `docs/gitops-workflow.md` - GitOps workflow diagram and review flow.
+- `docs/monitoring-guide.md` - monitoring deployment and verification runbook.
 
-Child Applications use Helm charts from [`k8s-gitops-platform`](https://github.com/Amey78/k8s-gitops-platform). Staging uses `values-dev.yaml`; production uses `values-prod.yaml`. Automated sync, pruning and self-healing are enabled.
+The Applications use the Helm charts in [k8s-gitops-platform](https://github.com/Amey78/k8s-gitops-platform). Staging uses `values-dev.yaml`; production uses `values-prod.yaml`. Automated sync, pruning and self-healing are enabled.
 
-## App-of-Apps bootstrap
+## Bootstrap ArgoCD
 
-Storing Application YAML in Git does not make ArgoCD watch it. Confirm the target context and ensure ArgoCD is installed first. Then apply the AppProject before the Root Application, because the root refers to project `capstone5`:
+First install ArgoCD in the intended cluster. Then, from this repository root, verify the context and apply the AppProject followed by the Root Application:
 
 ```powershell
 kubectl config current-context
@@ -23,30 +23,16 @@ kubectl apply -n argocd -f .\argocd\projects\capstone5-project.yaml
 kubectl apply -f .\argocd\root-application.yaml
 ```
 
-The Root Application watches this repository's `argocd/` directory, then manages the AppProject and six child Applications. After bootstrap, change application configuration through Git rather than manually editing production workloads.
+The Root Application watches `argocd/`, then manages the project and six child Applications. After bootstrap, make deployment changes through Git and review them before merging.
 
-Check the current destination cluster before applying or syncing. `https://kubernetes.default.svc` means the Kubernetes cluster where that ArgoCD instance is installed; never apply this bootstrap to an AWS-connected ArgoCD instance without the account owner's explicit deployment approval.
+The AppProject permits only this GitOps repository and the platform repository, and only the `argocd`, `staging`, and `production` namespaces on the in-cluster API. Its resource allowlist is limited to the resources used by the project.
 
-## Monitoring configuration
+**Important:** `https://kubernetes.default.svc` is the cluster where the ArgoCD instance is installed. A Git push can automatically deploy to that cluster. Confirm the target context and obtain the AWS account owner's approval before using an AWS-connected ArgoCD instance.
 
-The monitoring directory is prepared configuration, not proof that Prometheus/Grafana/AlertManager are installed. See [docs/monitoring-guide.md](docs/monitoring-guide.md) for installation, secure credentials, target checks and dashboard queries. No real Slack URL or Grafana password is stored here.
+## Monitoring
 
-## Security status
+The `monitoring/` directory contains configuration, not proof of a running monitoring stack. The runbook explains required runtime Secrets, installation, scrape targets, dashboards, alerts and verification. No Slack webhook or Grafana password is stored in Git.
 
-- The current `main` AppProject still contains broad wildcard source/resource permissions from the initial configuration.
-- A least-privilege AppProject update is prepared on the [security-hardening branch](https://github.com/Amey78/k8s-gitops-config/tree/security-hardening). It allowlists the two project repositories, required namespaces and kinds, with Namespace as the only cluster-scoped resource.
-- Review that branch and obtain approval before merging if any ArgoCD instance may watch `main`.
-- Slack webhook and Grafana admin credentials must be created as Kubernetes Secrets out-of-band.
-- Dashboard and monitoring configuration files contain no credentials.
+## Validation status
 
-## Validation and local cluster
-
-Validate YAML locally and confirm the target context before applying:
-
-```powershell
-kubectl config current-context
-kubectl apply --dry-run=client -f .\argocd\projects\capstone5-project.yaml
-kubectl apply --dry-run=client -f .\argocd\applications
-```
-
-Actual ArgoCD synchronization and monitoring installation were not verified in the final local environment. For project-wide instructions see the platform repository's [README](https://github.com/Amey78/k8s-gitops-platform).
+The ArgoCD Applications were previously synchronized successfully on local Kind. The local cluster is currently stopped/unavailable, so current synchronization and monitoring health must be rechecked after the cluster is started. Prometheus/AlertManager configuration and dashboards are committed, but Grafana readiness and Slack delivery were not verified.
