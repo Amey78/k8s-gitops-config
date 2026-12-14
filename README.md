@@ -20,9 +20,15 @@ cd k8s-gitops-config
 
 The Applications use the Helm charts in [k8s-gitops-platform](https://github.com/Amey78/k8s-gitops-platform). Staging uses values-dev.yaml; production uses values-prod.yaml. Automated sync, pruning and self-healing are enabled.
 
+## Prepare the local Kind cluster and images
+
+Follow the platform repository's deployment guide through step 4 only: create/start the capstone5 Kind cluster, run the lightweight service checks, build the three images and load them into Kind.
+
+When testing ArgoCD, skip step 5 and later manual Helm deployment commands in that guide. ArgoCD should be the only tool managing the six staging/production releases.
+
 ## Install ArgoCD on the local Kind cluster
 
-First follow the platform repository's deployment guide to create the capstone5 Kind cluster. Then, from this repository root, set and confirm the local context:
+Set and confirm the local context:
 
 ```powershell
 kubectl config use-context kind-capstone5
@@ -53,7 +59,7 @@ The Root Application watches argocd/, then manages the project and six child App
 
 The AppProject permits only this GitOps repository and the platform repository, and only the argocd, staging, and production namespaces on the in-cluster API. Its resource allowlist is limited to the resources used by the project.
 
-Important: https://kubernetes.default.svc is the cluster where the ArgoCD instance is installed. A Git push can automatically deploy to that cluster. Confirm the target context before bootstrapping or merging deployment-affecting changes.
+Important: https://kubernetes.default.svc is the cluster where the ArgoCD instance is installed. A Git push can automatically sync to that cluster. Confirm the target context before bootstrapping or merging deployment-affecting changes.
 
 ## Monitoring
 
