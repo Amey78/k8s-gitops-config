@@ -16,7 +16,7 @@ flowchart LR
 
 1. Application code and Helm templates are reviewed and committed to the platform repository.
 2. The GitOps repository selects the chart repository/revision/path and environment-specific values.
-3. Confirm the intended cluster context and ensure ArgoCD and the `argocd` namespace exist.
+3. Confirm the intended cluster context and ensure ArgoCD and the argocd namespace exist.
 4. Bootstrap the AppProject first, then the Root Application, on the intended ArgoCD cluster:
 
    ```powershell
@@ -25,15 +25,15 @@ flowchart LR
    kubectl apply -f .\argocd\root-application.yaml
    ```
 
-   The AppProject must exist before the Root Application can use `spec.project: capstone5`. Root watches this repository's `argocd/` directory and then manages the AppProject and six Applications declaratively.
-4. ArgoCD compares desired Git manifests with the destination cluster and applies approved Git changes automatically.
-5. Pruning removes objects deleted from the source; self-healing reconciles supported live drift back to Git.
+   The AppProject must exist before the Root Application can use spec.project: capstone5. Root watches this repository's argocd/ directory and then manages the AppProject and six Applications declaratively.
+5. ArgoCD compares desired Git manifests with the destination cluster and applies approved Git changes automatically.
+6. Pruning removes objects deleted from the source; self-healing reconciles supported live drift back to Git.
 
 ## Important safety
 
-`https://kubernetes.default.svc` means the Kubernetes cluster where ArgoCD is installed. Always check `kubectl config current-context` and the ArgoCD destination before bootstrap. Do not apply Root Application or merge deployment-affecting changes to `main` if an AWS-connected ArgoCD may watch this repository without the AWS account owner's approval.
+https://kubernetes.default.svc means the Kubernetes cluster where ArgoCD is installed. Always check kubectl config current-context and the ArgoCD destination before bootstrap. Do not apply Root Application or merge deployment-affecting changes to main if an AWS-connected ArgoCD may watch this repository without the AWS account owner's approval.
 
-The Root Application itself is inside the watched `argocd/` directory, enabling the App-of-Apps pattern. The AppProject allowlists the two repository URLs, three destination namespaces, required namespaced resource kinds, and only the Namespace cluster-scoped resource.
+The Root Application itself is inside the watched argocd/ directory, enabling the App-of-Apps pattern. The AppProject allowlists the two repository URLs, three destination namespaces, required namespaced resource kinds, and only the Namespace cluster-scoped resource.
 
 ## Demonstrating drift correction
 

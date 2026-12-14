@@ -1,17 +1,17 @@
 # Prometheus and Grafana Monitoring Runbook
 
-The `monitoring/` directory prepares a kube-prometheus-stack deployment. Configuration in Git is not proof that Prometheus, Grafana or AlertManager are currently running.
+The monitoring/ directory prepares a kube-prometheus-stack deployment. Configuration in Git is not proof that Prometheus, Grafana or AlertManager are currently running.
 
 ## Metrics and alert flow
 
-- The three Node.js services expose `http_requests_total` and `http_errors_total` at `/metrics`.
+- The three Node.js services expose http_requests_total and http_errors_total at /metrics.
 - Prometheus scrapes staging and production endpoints for all three services.
 - Ansible installs Node Exporter on the EKS workers; Prometheus discovers Kubernetes nodes and scrapes port 9100.
-- kube-state-metrics provides pod restart metrics for the `PodRestartHigh` alert.
+- kube-state-metrics provides pod restart metrics for the PodRestartHigh alert.
 - Grafana dashboard ConfigMaps cover CPU, memory, request rate, error rate and pod restarts.
 - AlertManager routes alerts to Slack using a Kubernetes Secret.
 
-The Ansible repository can render a Prometheus configuration from EC2 inventory. That generated file is not automatically mounted into this Helm release; `monitoring/kube-prometheus-values.yaml` is the scrape configuration used by this runbook.
+The Ansible repository can render a Prometheus configuration from EC2 inventory. That generated file is not automatically mounted into this Helm release; monitoring/kube-prometheus-values.yaml is the scrape configuration used by this runbook.
 
 ## 1. Create runtime secrets
 
@@ -47,6 +47,7 @@ The complete stack can be resource-intensive. Check available capacity first. Fr
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 helm upgrade --install kube-prometheus prometheus-community/kube-prometheus-stack \
+  --version 96.2.1 \
   --namespace monitoring \
   --values monitoring/kube-prometheus-values.yaml \
   --wait --timeout 10m
@@ -54,6 +55,8 @@ helm upgrade --install kube-prometheus prometheus-community/kube-prometheus-stac
 kubectl apply -f monitoring/cluster-overview-dashboard.yaml
 kubectl apply -f monitoring/per-service-health-dashboard.yaml
 ```
+
+The chart version is pinned so the same chart release is installed when this guide is followed. Review chart release notes before deliberately upgrading it.
 
 Node Exporter must already be running on every worker and reachable from Prometheus on TCP 9100. Restrict this port to the monitoring workload. These EC2 worker targets are not present in a plain local Kind cluster.
 
@@ -66,10 +69,10 @@ kubectl get svc -n monitoring
 
 Then verify in Prometheus:
 
-- Targets for `user-services`, `product-services`, `order-services`, and `node-exporter-workers` are UP.
-- Query `http_requests_total`, `rate(http_requests_total[5m])`, and `rate(http_errors_total[5m])`.
-- Query `increase(kube_pod_container_status_restarts_total[5m])`.
-- The `PodRestartHigh` rule is loaded.
+- Targets for user-services, product-services, order-services, and node-exporter-workers are UP.
+- Query http_requests_total, rate(http_requests_total[5m]), and rate(http_errors_total[5m]).
+- Query increase(kube_pod_container_status_restarts_total[5m]).
+- The PodRestartHigh rule is loaded.
 
 In Grafana, verify both dashboard ConfigMaps are discovered and panels return data. Send a safe test alert only after the owner approves Slack testing.
 

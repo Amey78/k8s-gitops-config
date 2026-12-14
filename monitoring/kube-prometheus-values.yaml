@@ -36,19 +36,20 @@ prometheus:
           - targets:
               - order-service-staging.staging.svc.cluster.local:3003
               - order-service-production.production.svc.cluster.local:3003
-    additionalPrometheusRulesMap:
-      capstone5:
-        groups:
-          - name: kubernetes-alerts
-            rules:
-              - alert: PodRestartHigh
-                expr: increase(kube_pod_container_status_restarts_total[5m]) > 3
-                for: 1m
-                labels:
-                  severity: warning
-                annotations:
-                  summary: Kubernetes pod restarting frequently
-                  description: "A Kubernetes pod restarted more than 3 times in 5 minutes."
+
+additionalPrometheusRulesMap:
+  capstone5:
+    groups:
+      - name: kubernetes-alerts
+        rules:
+          - alert: PodRestartHigh
+            expr: increase(kube_pod_container_status_restarts_total[5m]) > 3
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: Kubernetes pod restarting frequently
+              description: "A Kubernetes pod restarted more than 3 times in 5 minutes."
 
 alertmanager:
   alertmanagerSpec:
