@@ -1,81 +1,73 @@
-# Prometheus and Grafana Monitoring Runbook
+# Prometheus and Grafana
 
-The monitoring/ directory prepares a kube-prometheus-stack deployment. Configuration in Git is not proof that Prometheus, Grafana or AlertManager are currently running.
+This directory contains the Prometheus values, alert rule and Grafana dashboards for the Capstone 5 services.
 
-## Metrics and alert flow
+## Metrics
 
-- The three Node.js services expose http_requests_total and http_errors_total at /metrics.
-- Prometheus scrapes staging and production endpoints for all three services.
-- Ansible installs Node Exporter on the EKS workers; Prometheus discovers Kubernetes nodes and scrapes port 9100.
-- kube-state-metrics provides pod restart metrics for the PodRestartHigh alert.
-- Grafana dashboard ConfigMaps cover CPU, memory, request rate, error rate and pod restarts.
-- AlertManager routes alerts to Slack using a Kubernetes Secret.
+- Each Node.js service exposes http_requests_total and http_errors_total at /metrics.
+- Prometheus scrapes the three services in staging and production.
+- Node Exporter provides worker CPU, memory and system metrics on port 9100.
+- kube-state-metrics provides pod restart metrics.
+- Grafana dashboards show CPU, memory, request rate, error rate and pod restarts.
+- AlertManager routes the PodRestartHigh alert to Slack.
 
-The Ansible repository can render a Prometheus configuration from EC2 inventory. That generated file is not automatically mounted into this Helm release; monitoring/kube-prometheus-values.yaml is the scrape configuration used by this runbook.
+The Ansible Prometheus template generates a separate configuration file. The Helm monitoring release uses monitoring/kube-prometheus-values.yaml.
 
-## 1. Create runtime secrets
+## Create monitoring secrets
 
-Run from Ubuntu WSL only after confirming the intended cluster context. Do not store credentials in Git:
+Create the monitoring namespace:
 
 ```bash
-kubectl config current-context
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
-
-read -rsp "Grafana admin password: " GRAFANA_ADMIN_PASSWORD
-echo
-kubectl -n monitoring create secret generic grafana-admin \
-  --from-literal=admin-user=admin \
-  --from-literal=admin-password="$GRAFANA_ADMIN_PASSWORD" \
-  --dry-run=client -o yaml | kubectl apply -f -
-
-read -rsp "Slack incoming webhook: " SLACK_WEBHOOK_URL
-echo
-kubectl -n monitoring create secret generic alertmanager-slack \
-  --from-literal=api_url="$SLACK_WEBHOOK_URL" \
-  --dry-run=client -o yaml | kubectl apply -f -
-
-unset GRAFANA_ADMIN_PASSWORD SLACK_WEBHOOK_URL
 ```
 
-Use the AWS account owner's approval before creating these objects in an AWS cluster. Kubernetes Secrets still require appropriate RBAC and encryption-at-rest controls.
+Create the Grafana Secret with a password chosen for the cluster:
 
-## 2. Install the monitoring stack
+```bash
+kubectl -n monitoring create secret generic grafana-admin --from-literal=admin-user=admin --from-literal=admin-password='<GRAFANA_PASSWORD>'
+```
 
-The complete stack can be resource-intensive. Check available capacity first. From the root of the GitOps repository:
+Create the AlertManager Secret with the Slack incoming webhook URL:
+
+```bash
+kubectl -n monitoring create secret generic alertmanager-slack --from-literal=api_url='<SLACK_WEBHOOK_URL>'
+```
+
+Replace the placeholders before running the commands. Do not commit passwords or webhook URLs to Git.
+
+## Install the monitoring stack
+
+Run from the GitOps repository root:
 
 ```bash
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
-helm upgrade --install kube-prometheus prometheus-community/kube-prometheus-stack \
-  --version 96.2.1 \
-  --namespace monitoring \
-  --values monitoring/kube-prometheus-values.yaml \
-  --wait --timeout 10m
+helm upgrade --install kube-prometheus prometheus-community/kube-prometheus-stack --version 96.2.1 --namespace monitoring --values monitoring/kube-prometheus-values.yaml --wait --timeout 10m
+```
 
+Apply the dashboard ConfigMaps:
+
+```bash
 kubectl apply -f monitoring/cluster-overview-dashboard.yaml
 kubectl apply -f monitoring/per-service-health-dashboard.yaml
 ```
 
-The chart version is pinned so the same chart release is installed when this guide is followed. Review chart release notes before deliberately upgrading it.
+Node Exporter must be running on the worker nodes and reachable by Prometheus on TCP 9100. The monitoring values disable the chart's Node Exporter because Ansible manages this service on the EC2 workers.
 
-Node Exporter must already be running on every worker and reachable from Prometheus on TCP 9100. Restrict this port to the monitoring workload. These EC2 worker targets are not present in a plain local Kind cluster.
-
-## 3. Verify
+## Verify
 
 ```bash
 kubectl get pods -n monitoring
-kubectl get svc -n monitoring
+kubectl get services -n monitoring
 ```
 
-Then verify in Prometheus:
+In Prometheus, check that user-services, product-services, order-services and node-exporter-workers targets are UP. Useful queries:
 
-- Targets for user-services, product-services, order-services, and node-exporter-workers are UP.
-- Query http_requests_total, rate(http_requests_total[5m]), and rate(http_errors_total[5m]).
-- Query increase(kube_pod_container_status_restarts_total[5m]).
-- The PodRestartHigh rule is loaded.
+```promql
+http_requests_total
+rate(http_requests_total[5m])
+rate(http_errors_total[5m])
+increase(kube_pod_container_status_restarts_total[5m])
+```
 
-In Grafana, verify both dashboard ConfigMaps are discovered and panels return data. Send a safe test alert only after the owner approves Slack testing.
-
-## Validation status
-
-The local Prometheus and AlertManager components were previously started, but the local cluster later became unavailable. Grafana never reached Ready. Therefore targets, dashboard imports, alert firing and Slack delivery remain unverified. Do not report these as completed runtime checks until verified.
+Check that PodRestartHigh is loaded under Alerts. In Grafana, open the Cluster Overview and Per-Service Health dashboards and confirm that the panels return data.
